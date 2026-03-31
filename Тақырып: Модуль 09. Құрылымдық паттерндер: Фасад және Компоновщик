@@ -1,0 +1,497 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace FacadeHotelAndCompositeOrganization
+{
+    // ============================
+    // FACADE - HOTEL SYSTEM
+    // ============================
+
+    public class RoomBookingSystem
+    {
+        private readonly Dictionary<int, bool> rooms = new Dictionary<int, bool>();
+
+        public RoomBookingSystem()
+        {
+            for (int i = 101; i <= 110; i++)
+                rooms[i] = true;
+        }
+
+        public bool CheckAvailability(int roomNumber)
+        {
+            return rooms.ContainsKey(roomNumber) && rooms[roomNumber];
+        }
+
+        public bool BookRoom(int roomNumber, string guestName)
+        {
+            if (CheckAvailability(roomNumber))
+            {
+                rooms[roomNumber] = false;
+                Console.WriteLine($" {roomNumber} номері {guestName} үшін сәтті брондалды.");
+                return true;
+            }
+
+            Console.WriteLine($" {roomNumber} номері бос емес.");
+            return false;
+        }
+
+        public void CancelBooking(int roomNumber)
+        {
+            if (rooms.ContainsKey(roomNumber))
+            {
+                rooms[roomNumber] = true;
+                Console.WriteLine($" {roomNumber} номерінің броні тоқтатылды.");
+            }
+        }
+    }
+
+    public class RestaurantSystem
+    {
+        private readonly HashSet<int> reservedTables = new HashSet<int>();
+
+        public bool ReserveTable(int tableNumber, string guestName)
+        {
+            if (!reservedTables.Contains(tableNumber))
+            {
+                reservedTables.Add(tableNumber);
+                Console.WriteLine($" {tableNumber} үстелі {guestName} үшін брондалды.");
+                return true;
+            }
+
+            Console.WriteLine($" {tableNumber} үстелі бос емес.");
+            return false;
+        }
+
+        public void OrderFood(int roomNumber, List<string> dishes)
+        {
+            Console.WriteLine($" {roomNumber} номеріне тағам тапсырысы: {string.Join(", ", dishes)}.");
+        }
+
+        public void CancelTableReservation(int tableNumber)
+        {
+            if (reservedTables.Remove(tableNumber))
+            {
+                Console.WriteLine($" {tableNumber} үстелінің броні тоқтатылды.");
+            }
+        }
+    }
+
+    public class EventManagementSystem
+    {
+        private readonly HashSet<string> reservedHalls = new HashSet<string>();
+
+        public bool ReserveConferenceHall(string hallName, string eventName)
+        {
+            if (!reservedHalls.Contains(hallName))
+            {
+                reservedHalls.Add(hallName);
+                Console.WriteLine($" '{hallName}' залы '{eventName}' іс-шарасына брондалды.");
+                return true;
+            }
+
+            Console.WriteLine($" '{hallName}' залы бос емес.");
+            return false;
+        }
+
+        public void OrderEquipment(string hallName, List<string> equipment)
+        {
+            Console.WriteLine($" '{hallName}' залы үшін жабдықтар тапсырыс берілді: {string.Join(", ", equipment)}.");
+        }
+
+        public void CancelEventReservation(string hallName)
+        {
+            if (reservedHalls.Remove(hallName))
+            {
+                Console.WriteLine($" '{hallName}' залының броні тоқтатылды.");
+            }
+        }
+    }
+
+    public class CleaningService
+    {
+        private readonly Dictionary<int, string> cleaningSchedule = new Dictionary<int, string>();
+
+        public void ScheduleCleaning(int roomNumber, string dateTime)
+        {
+            cleaningSchedule[roomNumber] = dateTime;
+            Console.WriteLine($" {roomNumber} номеріне уборка {dateTime} уақытына жоспарланды.");
+        }
+
+        public void PerformCleaning(int roomNumber)
+        {
+            Console.WriteLine($" {roomNumber} номеріне уборка орындалды.");
+        }
+
+        public void RequestImmediateCleaning(int roomNumber)
+        {
+            Console.WriteLine($" {roomNumber} номеріне шұғыл уборка шақырылды.");
+        }
+    }
+
+    public class TaxiService
+    {
+        public void CallTaxi(string guestName, string destination)
+        {
+            Console.WriteLine($" {guestName} үшін {destination} бағытына такси шақырылды.");
+        }
+    }
+
+    public class HotelFacade
+    {
+        private readonly RoomBookingSystem roomBookingSystem;
+        private readonly RestaurantSystem restaurantSystem;
+        private readonly EventManagementSystem eventManagementSystem;
+        private readonly CleaningService cleaningService;
+        private readonly TaxiService taxiService;
+
+        public HotelFacade()
+        {
+            roomBookingSystem = new RoomBookingSystem();
+            restaurantSystem = new RestaurantSystem();
+            eventManagementSystem = new EventManagementSystem();
+            cleaningService = new CleaningService();
+            taxiService = new TaxiService();
+        }
+
+        public void BookRoomWithServices(int roomNumber, string guestName, List<string> dishes, string cleaningTime)
+        {
+            Console.WriteLine("\n=== Сценарий: номер брондау + тағам + уборка ===");
+
+            if (roomBookingSystem.BookRoom(roomNumber, guestName))
+            {
+                if (dishes != null && dishes.Count > 0)
+                    restaurantSystem.OrderFood(roomNumber, dishes);
+
+                if (!string.IsNullOrWhiteSpace(cleaningTime))
+                    cleaningService.ScheduleCleaning(roomNumber, cleaningTime);
+            }
+        }
+
+        public void OrganizeEvent(string hallName, string eventName, List<string> equipment, List<(int roomNumber, string guestName)> participants)
+        {
+            Console.WriteLine("\n=== Сценарий: іс-шара ұйымдастыру ===");
+
+            if (eventManagementSystem.ReserveConferenceHall(hallName, eventName))
+            {
+                if (equipment != null && equipment.Count > 0)
+                    eventManagementSystem.OrderEquipment(hallName, equipment);
+
+                if (participants != null)
+                {
+                    foreach (var participant in participants)
+                    {
+                        roomBookingSystem.BookRoom(participant.roomNumber, participant.guestName);
+                    }
+                }
+            }
+        }
+
+        public void ReserveRestaurantTableWithTaxi(int tableNumber, string guestName, string destination)
+        {
+            Console.WriteLine("\n=== Сценарий: ресторан үстелін брондау + такси ===");
+
+            if (restaurantSystem.ReserveTable(tableNumber, guestName))
+            {
+                taxiService.CallTaxi(guestName, destination);
+            }
+        }
+
+        public void CancelRoomBooking(int roomNumber)
+        {
+            Console.WriteLine("\n=== Номер бронін тоқтату ===");
+            roomBookingSystem.CancelBooking(roomNumber);
+        }
+
+        public void CancelRestaurantTable(int tableNumber)
+        {
+            Console.WriteLine("\n=== Үстел бронін тоқтату ===");
+            restaurantSystem.CancelTableReservation(tableNumber);
+        }
+
+        public void CancelEvent(string hallName)
+        {
+            Console.WriteLine("\n=== Іс-шара бронін тоқтату ===");
+            eventManagementSystem.CancelEventReservation(hallName);
+        }
+
+        public void RequestCleaning(int roomNumber)
+        {
+            Console.WriteLine("\n=== Сұраныс бойынша уборка ===");
+            cleaningService.RequestImmediateCleaning(roomNumber);
+        }
+    }
+
+    // ============================
+    // COMPOSITE - ORGANIZATION
+    // ============================
+
+    public abstract class OrganizationComponent
+    {
+        public string Name { get; protected set; }
+
+        protected OrganizationComponent(string name)
+        {
+            Name = name;
+        }
+
+        public virtual void Add(OrganizationComponent component)
+        {
+            throw new NotImplementedException("Бұл компонентке элемент қосуға болмайды.");
+        }
+
+        public virtual void Remove(OrganizationComponent component)
+        {
+            throw new NotImplementedException("Бұл компоненттен элемент өшіруге болмайды.");
+        }
+
+        public abstract void Display(int depth);
+        public abstract decimal GetBudget();
+        public abstract int GetEmployeeCount();
+        public abstract Employee FindEmployee(string name);
+        public abstract List<Employee> GetAllEmployees();
+    }
+
+    public class Employee : OrganizationComponent
+    {
+        public string Position { get; private set; }
+        public decimal Salary { get; private set; }
+
+        public Employee(string name, string position, decimal salary) : base(name)
+        {
+            Position = position;
+            Salary = salary;
+        }
+
+        public void ChangeSalary(decimal newSalary)
+        {
+            Salary = newSalary;
+        }
+
+        public override void Display(int depth)
+        {
+            Console.WriteLine($"{new string('-', depth)} Қызметкер: {Name}, лауазымы: {Position}, жалақысы: {Salary}");
+        }
+
+        public override decimal GetBudget()
+        {
+            return Salary;
+        }
+
+        public override int GetEmployeeCount()
+        {
+            return 1;
+        }
+
+        public override Employee FindEmployee(string name)
+        {
+            return Name.Equals(name, StringComparison.OrdinalIgnoreCase) ? this : null;
+        }
+
+        public override List<Employee> GetAllEmployees()
+        {
+            return new List<Employee> { this };
+        }
+    }
+
+    public class Contractor : Employee
+    {
+        public Contractor(string name, string position, decimal fixedPayment) : base(name, position, fixedPayment)
+        {
+        }
+
+        public override decimal GetBudget()
+        {
+            return 0;
+        }
+
+        public override void Display(int depth)
+        {
+            Console.WriteLine($"{new string('-', depth)} Контрактор: {Name}, рөлі: {Position}, төлемі бюджетке кірмейді");
+        }
+    }
+
+    public class Department : OrganizationComponent
+    {
+        private readonly List<OrganizationComponent> children = new List<OrganizationComponent>();
+
+        public Department(string name) : base(name)
+        {
+        }
+
+        public override void Add(OrganizationComponent component)
+        {
+            children.Add(component);
+        }
+
+        public override void Remove(OrganizationComponent component)
+        {
+            children.Remove(component);
+        }
+
+        public override void Display(int depth)
+        {
+            Console.WriteLine($"{new string('-', depth)} Бөлім: {Name}");
+
+            foreach (var child in children)
+            {
+                child.Display(depth + 2);
+            }
+        }
+
+        public override decimal GetBudget()
+        {
+            decimal total = 0;
+
+            foreach (var child in children)
+            {
+                total += child.GetBudget();
+            }
+
+            return total;
+        }
+
+        public override int GetEmployeeCount()
+        {
+            int total = 0;
+
+            foreach (var child in children)
+            {
+                total += child.GetEmployeeCount();
+            }
+
+            return total;
+        }
+
+        public override Employee FindEmployee(string name)
+        {
+            foreach (var child in children)
+            {
+                var found = child.FindEmployee(name);
+                if (found != null)
+                    return found;
+            }
+
+            return null;
+        }
+
+        public override List<Employee> GetAllEmployees()
+        {
+            var result = new List<Employee>();
+
+            foreach (var child in children)
+            {
+                result.AddRange(child.GetAllEmployees());
+            }
+
+            return result;
+        }
+    }
+
+    class Program
+    {
+        static void Main(string[] args)
+        {
+            RunFacadeDemo();
+            Console.WriteLine("\n========================================\n");
+            RunCompositeDemo();
+        }
+
+        static void RunFacadeDemo()
+        {
+            HotelFacade hotelFacade = new HotelFacade();
+
+            hotelFacade.BookRoomWithServices(
+                101,
+                "Иван",
+                new List<string> { "Палау", "Шай", "Салат" },
+                "2026-04-01 10:00"
+            );
+
+            hotelFacade.OrganizeEvent(
+                "Үлкен конференц-зал",
+                "IT Forum 2026",
+                new List<string> { "Проектор", "Микрофон", "Экран" },
+                new List<(int roomNumber, string guestName)>
+                {
+                    (102, "Али"),
+                    (103, "Диана"),
+                    (104, "Руслан")
+                }
+            );
+
+            hotelFacade.ReserveRestaurantTableWithTaxi(
+                5,
+                "Мария",
+                "Әуежай"
+            );
+
+            hotelFacade.RequestCleaning(101);
+
+            hotelFacade.CancelRoomBooking(104);
+            hotelFacade.CancelRestaurantTable(5);
+            hotelFacade.CancelEvent("Үлкен конференц-зал");
+        }
+
+        static void RunCompositeDemo()
+        {
+            Department company = new Department("Компания");
+            Department itDepartment = new Department("IT бөлімі");
+            Department hrDepartment = new Department("HR бөлімі");
+            Department devTeam = new Department("Бағдарламашылар тобы");
+
+            Employee emp1 = new Employee("Азамат", "IT директор", 500000);
+            Employee emp2 = new Employee("Айгерім", "HR менеджер", 300000);
+            Employee emp3 = new Employee("Нұрлан", "Backend бағдарламашы", 350000);
+            Employee emp4 = new Employee("Мәдина", "Frontend бағдарламашы", 330000);
+            Employee emp5 = new Employee("Ержан", "QA инженер", 280000);
+
+            Contractor contractor = new Contractor("Тимур", "UI/UX консультант", 200000);
+
+            devTeam.Add(emp3);
+            devTeam.Add(emp4);
+            devTeam.Add(emp5);
+            devTeam.Add(contractor);
+
+            itDepartment.Add(emp1);
+            itDepartment.Add(devTeam);
+
+            hrDepartment.Add(emp2);
+
+            company.Add(itDepartment);
+            company.Add(hrDepartment);
+
+            Console.WriteLine("=== Ұйым құрылымы ===");
+            company.Display(1);
+
+            Console.WriteLine($"\nКомпанияның жалпы бюджеті: {company.GetBudget()}");
+            Console.WriteLine($"Компаниядағы жалпы қызметкерлер саны: {company.GetEmployeeCount()}");
+
+            Console.WriteLine($"\nIT бөлімінің бюджеті: {itDepartment.GetBudget()}");
+            Console.WriteLine($"IT бөліміндегі қызметкерлер саны: {itDepartment.GetEmployeeCount()}");
+
+            Console.WriteLine("\n=== Қызметкерді іздеу ===");
+            var found = company.FindEmployee("Мәдина");
+            if (found != null)
+            {
+                Console.WriteLine($"Табылды: {found.Name}, лауазымы: {found.Position}, жалақысы: {found.Salary}");
+            }
+            else
+            {
+                Console.WriteLine("Қызметкер табылмады.");
+            }
+
+            Console.WriteLine("\n=== Жалақыны өзгерту ===");
+            emp3.ChangeSalary(400000);
+            Console.WriteLine($"{emp3.Name} жаңа жалақысы: {emp3.Salary}");
+            Console.WriteLine($"Компанияның жаңартылған бюджеті: {company.GetBudget()}");
+
+            Console.WriteLine("\n=== IT бөлімі мен оның ішкі бөлімдеріндегі барлық қызметкерлер ===");
+            var allEmployees = itDepartment.GetAllEmployees();
+            foreach (var employee in allEmployees)
+            {
+                Console.WriteLine($"{employee.Name} - {employee.Position}");
+            }
+        }
+    }
+}
